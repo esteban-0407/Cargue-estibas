@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Estibas por turno</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f5f5f2;--card:#fff;--tx:#1a1a1a;--mu:#6b6b66;--ac:#c8102e;--bd:#ddd}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--tx:#f2f2f2;--mu:#a0a0a0;--bd:#3a3a3a}}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding:12px;max-width:640px}
+h1{font-size:20px;margin:4px 0}.mu{color:var(--mu);font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+input{width:100%}button{cursor:pointer}.pri{background:var(--ac);color:#fff;border:0;font-weight:600}
+.f{flex:1;min-width:90px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.t{font-size:13px;color:var(--mu);width:56px}.t b{display:block;font-size:20px;color:var(--tx)}
+.v{flex:1}.n{font-size:34px;font-weight:700;color:var(--ac);min-width:56px;text-align:right}
+.big .n{font-size:48px}.big .t b{font-size:26px}
+.x{border:0;background:none;color:var(--mu);padding:4px 8px}
+.tot{font-weight:700;justify-content:space-between}
+.hide{display:none}
+</style></head><body>
+<h1>📦 Estibas por turno</h1>
+<div class="mu" id="who"></div>
+
+<div class="card" id="login">
+ <div class="row">
+  <button class="pri f" id="bM">Soy montacarguista</button>
+  <button class="f" id="bS">Soy supervisor</button>
+ </div>
+ <div class="row hide" id="pinRow" style="margin-top:8px">
+  <input id="pin" type="password" inputmode="numeric" placeholder="PIN de supervisor" class="f">
+  <button class="pri" id="ok">Entrar</button>
+ </div>
+ <div class="mu" id="lmsg"></div>
+</div>
+
+<div id="app" class="hide">
+ <div class="row"><button id="out">Cambiar usuario</button></div>
+ <div class="card hide" id="form">
+  <div class="row">
+   <div class="f"><label class="mu">Rampa</label><select id="r" style="width:100%"><option>1</option><option>2</option><option>3</option><option>12</option></select></div>
+   <div class="f"><label class="mu">Turno</label><input id="t" type="number" inputmode="numeric"></div>
+   <div class="f"><label class="mu">Estibas</label><input id="e" type="number" inputmode="numeric"></div>
+  </div>
+  <div class="row" style="margin-top:8px"><input id="z" class="f" placeholder="Vehículo (opcional)"><button class="pri" id="add">Guardar</button></div>
+  <div class="mu" id="msg"></div>
+ </div>
+ <div class="card row"><span class="mu">Rampa:</span>
+  <select id="fr"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>12</option></select></div>
+ <div id="list"></div>
+</div>
+
+<script>
+/* ====== CONFIGURACIÓN ====== */
+// URL de tu Firebase Realtime Database, sin "/" al final. Ejemplo:
+// "https://mi-proyecto-default-rtdb.firebaseio.com"
+// Si la dejas vacía, los datos se guardan solo en este dispositivo.
+const DB_URL = "";
+const PIN_SUPERVISOR = "1234"; // cámbialo
+/* =========================== */
+
+const $ = i => document.getElementById(i);
+let rows = [], role = sessionStorage.getItem("rol") || "";
+
+const store = {
+  async all() {
+    if (DB_URL) { const r = await fetch(DB_URL + "/cars.json"); return (await r.json()) || {}; }
+    return JSON.parse(localStorage.getItem("cars") || "{}");
+  },
+  async set(id, v) {
+    if (DB_URL) { await fetch(DB_URL + "/cars/" + id + ".json", {method: "PUT", body: JSON.stringify(v)}); return; }
+    const a = JSON.parse(localStorage.getItem("cars") || "{}"); a[id] = v; localStorage.setItem("cars", JSON.stringify(a));
+  },
+  async del(id) {
+    if (DB_URL) { await fetch(DB_URL + "/cars/" + id + ".json", {method: "DELETE"}); return; }
+    const a = JSON.parse(localStorage.getItem("cars") || "{}"); delete a[id]; localStorage.setItem("cars", JSON.stringify(a));
+  }
+};
+
+async function load() {
+  try {
+    const o = await store.all();
+    rows = Object.keys(o).map(k => ({id: k, ...o[k]}));
+    render();
+  } catch (e) { $("who").textContent = "Sin conexión, reintentando…"; }
+}
+
+function render() {
+  const sup = role === "S", fr = $("fr").value, g = {};
+  rows.filter(x => !fr || x.ramp == fr).forEach(x => (g[x.ramp] = g[x.ramp] || []).push(x));
+  const L = $("list"); L.textContent = "";
+  const ks = Object.keys(g).sort((a, b) => a - b);
+  if (!ks.length) { L.innerHTML = '<div class="card mu">Aún no hay turnos anotados.</div>'; return; }
+  ks.forEach(k => {
+    const a = g[k].sort((x, y) => x.turno - y.turno), tot = a.reduce((s, x) => s + x.estibas, 0);
+    const c = document.createElement("div"); c.className = "card" + (sup ? "" : " big");
+    const h = document.createElement("div"); h.className = "row tot";
+    h.append("Rampa " + k, "Total: " + tot + " estibas"); c.append(h);
+    a.forEach(x => {
+      const d = document.createElement("div"); d.className = "item";
+      const t = document.createElement("div"); t.className = "t"; t.append("Turno");
+      const b = document.createElement("b"); b.textContent = x.turno; t.append(b);
+      const v = document.createElement("div"); v.className = "v"; v.textContent = x.veh || "";
+      const n = document.createElement("div"); n.className = "n"; n.textContent = x.estibas;
+      d.append(t, v, n);
+      if (sup) { const q = document.createElement("button"); q.className = "x"; q.textContent = "✕";
+        q.onclick = async () => { await store.del(x.id); load(); }; d.append(q); }
+      c.append(d);
+    });
+    L.append(c);
+  });
+}
+
+function enter(r) {
+  role = r; sessionStorage.setItem("rol", r);
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  $("form").classList.toggle("hide", r !== "S");
+  $("who").textContent = r === "S" ? "Supervisor (puede anotar)" : "Montacarguista (solo ver)";
+  load();
+}
+
+$("bM").onclick = () => enter("M");
+$("bS").onclick = () => $("pinRow").classList.remove("hide");
+$("ok").onclick = () => $("pin").value === PIN_SUPERVISOR ? enter("S") : ($("lmsg").textContent = "PIN incorrecto");
+$("out").onclick = () => { sessionStorage.removeItem("rol"); location.reload(); };
+$("fr").onchange = render;
+$("add").onclick = async () => {
+  const r = $("r").value, t = parseInt($("t").value), e = parseInt($("e").value);
+  if (!t || isNaN(e)) { $("msg").textContent = "Escribe turno y estibas"; return; }
+  try {
+    await store.set(r + "_" + t, {ramp: +r, turno: t, estibas: e, veh: $("z").value.trim(), ts: Date.now()});
+    $("msg").textContent = "Guardado: turno " + t + " → " + e + " estibas";
+    $("t").value = ""; $("e").value = ""; $("z").value = ""; $("t").focus(); load();
+  } catch (x) { $("msg").textContent = "No se pudo guardar"; }
+};
+
+// Actualización en vivo: Firebase avisa al instante cada cambio
+function live() {
+  if (!DB_URL || !window.EventSource) return;
+  const es = new EventSource(DB_URL + "/cars.json");
+  es.addEventListener("put", () => { if (role) load(); });
+  es.addEventListener("patch", () => { if (role) load(); });
+}
+live();
+window.addEventListener("storage", () => { if (role) load(); }); // sin Firebase: entre pestañas
+if (role) enter(role);
+setInterval(() => { if (role) load(); }, 15000); // respaldo si se corta la conexión
+</script></body></html>
