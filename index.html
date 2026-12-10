@@ -50,6 +50,10 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
 #toasts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;z-index:9;pointer-events:none}
 .toast{background:#111827;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:t .4s both;font-size:14px}
 .toast.out{animation:to .3s both}@keyframes t{from{opacity:0;transform:translateY(-16px)}}@keyframes to{to{opacity:0;transform:translateY(-16px)}}
+.item.done{opacity:.5}.item.done .n span{text-decoration:line-through}
+.item.closing{transition:all .35s;opacity:0;transform:translateX(30px)}
+.ck{background:var(--ok);color:#fff;border:0;font-weight:700;padding:14px;border-radius:12px;font-size:16px}.ck.re{background:var(--bg);color:var(--mu);font-weight:500}
+.mont .item{flex-wrap:wrap}.mont .ck{flex-basis:100%}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -71,8 +75,8 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
 
  <div id="app" class="hide">
   <div class="kpis">
-   <div class="kpi"><b id="k1">0</b><span>Estibas totales</span></div>
-   <div class="kpi"><b id="k2">0</b><span>Turnos</span></div>
+   <div class="kpi"><b id="k1">0</b><span>Estibas pendientes</span></div>
+   <div class="kpi"><b id="k2">0</b><span>Turnos abiertos</span></div>
    <div class="kpi"><b id="k3">0</b><span>Rampas activas</span></div>
   </div>
   <div class="card hide" id="form">
@@ -93,6 +97,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
    <button class="pri hide" id="go" style="margin-top:8px;width:100%">Importar</button>
   </div>
   <div class="card"><h2>Rampas <span class="mu" id="hint" style="text-transform:none;letter-spacing:0">· toca una para filtrar</span></h2><div class="grid" id="grid"></div></div>
+  <div class="row" style="justify-content:flex-end"><button id="tc" class="mu">Ver cerrados</button></div>
   <div id="list"></div>
   <div class="row" style="justify-content:center"><button id="out" class="mu">Cambiar de usuario</button></div>
  </div>
@@ -100,13 +105,13 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* ====== CONFIGURACIÓN ====== */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyGEgN-ToG2oQ3fRpZFgd9ZW0yIPrfX2DfgI_OFvp_F3-u3VHk-L-wV2sQBLzKaay0_/exec"; // URL de tu Apps Script (termina en /exec). El PIN se cambia en Code.gs
+const SCRIPT_URL = ""; // URL de tu Apps Script (termina en /exec). El PIN se cambia en Code.gs
 /* =========================== */
 const $ = i => document.getElementById(i);
 const RAMPS = Array.from({length: 12}, (_, i) => i + 1);
 const rampaDe = t => ((t - 1) % 12) + 1; // turno 1→rampa 1 … 12→12, 13→1 … 24→12
 let rows = [], old = null, role = sessionStorage.getItem("rol") || "", pin = sessionStorage.getItem("pin") || "";
-let filt = "", lastOk = 0, busy = false, first = true;
+let showClosed = false, filt = "", lastOk = 0, busy = false, first = true;
 
 async function api(p) {
   const r = await fetch(SCRIPT_URL + "?" + new URLSearchParams({...p, pin}));
@@ -181,8 +186,8 @@ async function load() {
 }
 
 function paint(ch, intro) {
-  const tot = {}, cnt = {};
-  rows.forEach(x => { tot[x.ramp] = (tot[x.ramp] || 0) + x.estibas; cnt[x.ramp] = (cnt[x.ramp] || 0) + 1; });
+  const act = rows.filter(x => !x.cerrado), tot = {}, cnt = {};
+  act.forEach(x => { tot[x.ramp] = (tot[x.ramp] || 0) + x.estibas; cnt[x.ramp] = (cnt[x.ramp] || 0) + 1; });
   const max = Math.max(1, ...Object.values(tot));
   RAMPS.forEach(n => {
     const b = $("tl" + n), v = tot[n] || 0, el = b.querySelector("b");
@@ -191,30 +196,44 @@ function paint(ch, intro) {
     b.classList.toggle("empty", !v); b.classList.toggle("sel", filt == n);
     if (changed && !intro) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
   });
-  count($("k1"), rows.reduce((s, x) => s + x.estibas, 0)); count($("k2"), rows.length); count($("k3"), Object.keys(tot).length);
+  count($("k1"), act.reduce((s, x) => s + x.estibas, 0)); count($("k2"), act.length); count($("k3"), Object.keys(tot).length);
   $("hint").textContent = filt ? "· mostrando rampa " + filt : "· toca una para filtrar";
 
   const L = $("list"); L.textContent = "";
-  const g = {}; rows.filter(x => !filt || x.ramp == filt).forEach(x => (g[x.ramp] = g[x.ramp] || []).push(x));
+  const nCerr = rows.filter(x => x.cerrado && (!filt || x.ramp == filt)).length;
+  $("tc").textContent = showClosed ? "Ocultar cerrados" : "Ver cerrados (" + nCerr + ")";
+  const g = {}; rows.filter(x => (!filt || x.ramp == filt) && (showClosed || !x.cerrado)).forEach(x => (g[x.ramp] = g[x.ramp] || []).push(x));
   const ks = Object.keys(g).sort((a, b) => a - b);
-  if (!ks.length) { L.innerHTML = '<div class="card empty-st"><div>📭</div>Aún no hay turnos anotados</div>'; return; }
+  if (!ks.length) { L.innerHTML = rows.length ? '<div class="card empty-st"><div>🎉</div>¡Todo cerrado! No hay turnos pendientes</div>' : '<div class="card empty-st"><div>📭</div>Aún no hay turnos anotados</div>'; return; }
   let i = 0;
   ks.forEach(k => {
-    const a = g[k].sort((x, y) => x.turno - y.turno);
+    const a = g[k].sort((x, y) => (x.cerrado ? 1 : 0) - (y.cerrado ? 1 : 0) || x.turno - y.turno);
     const c = document.createElement("div"); c.className = "card" + (role === "M" ? " mont" : "");
     const h = document.createElement("div"); h.className = "gh";
     const s1 = document.createElement("span"), s2 = document.createElement("span");
-    s1.textContent = "Rampa " + k; s2.textContent = tot[k] + " estibas · " + a.length + " carros"; h.append(s1, s2); c.append(h);
+    s1.textContent = "Rampa " + k; s2.textContent = (tot[k] || 0) + " pendientes · " + a.filter(x => !x.cerrado).length + " carros"; h.append(s1, s2); c.append(h);
     a.forEach(x => {
-      const d = document.createElement("div"); d.className = "item " + (intro ? "in" : ch.has(x.id) ? "new" : "");
+      const d = document.createElement("div"); d.className = "item " + (x.cerrado ? "done " : "") + (intro ? "in" : ch.has(x.id) ? "new" : "");
       if (intro) d.style.animationDelay = Math.min(i++ * 40, 600) + "ms";
       const t = document.createElement("div"); t.className = "tb";
       const sm = document.createElement("small"); sm.textContent = "TURNO"; const b = document.createElement("b"); b.textContent = x.turno; t.append(sm, b);
-      const v = document.createElement("div"); v.className = "v"; v.textContent = x.veh || "";
+      const v = document.createElement("div"); v.className = "v"; v.textContent = (x.veh || "") + (x.cerrado ? " ✔ cerrado" : "");
       const n = document.createElement("div"); n.className = "n"; const nn = document.createElement("span");
       const sl = document.createElement("small"); sl.textContent = "estibas"; n.append(nn, sl);
       nn.dataset.v = (ch.has(x.id) || intro) ? (old && old.get(x.id)) || 0 : x.estibas; count(nn, x.estibas);
       d.append(t, v, n);
+      if (role === "M") {
+        const k2 = document.createElement("button"); k2.className = "ck" + (x.cerrado ? " re" : "");
+        k2.textContent = x.cerrado ? "↩ Reabrir turno" : "✔ Turno completado";
+        k2.onclick = async () => {
+          k2.disabled = true; d.classList.add("closing");
+          x.cerrado = x.cerrado ? 0 : Date.now();
+          setTimeout(() => paint(new Set(), false), 350);
+          try { await api({action: "cerrar", id: x.id, done: x.cerrado ? 1 : 0}); } catch (e) {}
+          load();
+        };
+        d.append(k2);
+      }
       if (role === "S") {
         const q = document.createElement("button"); q.className = "x"; q.textContent = "✕";
         q.onclick = async () => {
@@ -247,6 +266,7 @@ $("ok").onclick = async () => {
     if (r.ok) { sessionStorage.setItem("pin", pin); enter("S"); } else $("lmsg").textContent = "PIN incorrecto";
   } catch (e) { $("lmsg").textContent = "No se pudo conectar. Revisa SCRIPT_URL"; }
 };
+$("tc").onclick = () => { showClosed = !showClosed; paint(new Set(), false); };
 $("out").onclick = () => { sessionStorage.clear(); location.reload(); };
 $("t").oninput = () => { const t = parseInt($("t").value); if (t > 0) $("r").value = rampaDe(t); };
 $("m").onclick = () => { $("e").value = Math.max(0, (+$("e").value || 0) - 1); };
