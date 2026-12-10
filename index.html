@@ -87,11 +87,8 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
   </div>
   <div class="card hide" id="imp">
    <h2>Importar desde Excel</h2>
-   <div class="mu" style="margin-bottom:8px">Columnas: 1) Turno / carro · 2) Vehículo · 3) Cantidad de estibas</div>
-   <div class="row">
-    <div class="f" style="max-width:110px"><label>Rampa</label><select id="ir"></select></div>
-    <div class="f" style="flex:3;min-width:180px"><label>Archivo (.xlsx, .xls, .csv)</label><input type="file" id="file" accept=".xlsx,.xls,.csv"></div>
-   </div>
+   <div class="mu" style="margin-bottom:8px">Columnas: 1) Turno · 2) Vehículo · 3) Cantidad de estibas.<br>La rampa se asigna sola: turnos 1–12 → rampas 1–12, turnos 13–24 → rampas 1–12, y así sucesivamente.</div>
+   <label>Archivo (.xlsx, .xls, .csv)</label><input type="file" id="file" accept=".xlsx,.xls,.csv">
    <div class="mu" id="prev" style="margin-top:8px"></div>
    <button class="pri hide" id="go" style="margin-top:8px;width:100%">Importar</button>
   </div>
@@ -107,6 +104,7 @@ const SCRIPT_URL = ""; // URL de tu Apps Script (termina en /exec). El PIN se ca
 /* =========================== */
 const $ = i => document.getElementById(i);
 const RAMPS = Array.from({length: 12}, (_, i) => i + 1);
+const rampaDe = t => ((t - 1) % 12) + 1; // turno 1→rampa 1 … 12→12, 13→1 … 24→12
 let rows = [], old = null, role = sessionStorage.getItem("rol") || "", pin = sessionStorage.getItem("pin") || "";
 let filt = "", lastOk = 0, busy = false, first = true;
 
@@ -157,7 +155,6 @@ function toast(msg) {
 /* ---------- construcción fija ---------- */
 RAMPS.forEach(n => {
   const o = document.createElement("option"); o.textContent = n; $("r").append(o);
-  const o2 = document.createElement("option"); o2.textContent = n; $("ir").append(o2);
   const b = document.createElement("button"); b.className = "tile empty"; b.id = "tl" + n;
   b.innerHTML = '<small>Rampa</small><b data-v="0">0</b><i></i>';
   b.querySelector("small").textContent = "Rampa " + n;
@@ -251,6 +248,7 @@ $("ok").onclick = async () => {
   } catch (e) { $("lmsg").textContent = "No se pudo conectar. Revisa SCRIPT_URL"; }
 };
 $("out").onclick = () => { sessionStorage.clear(); location.reload(); };
+$("t").oninput = () => { const t = parseInt($("t").value); if (t > 0) $("r").value = rampaDe(t); };
 $("m").onclick = () => { $("e").value = Math.max(0, (+$("e").value || 0) - 1); };
 $("p").onclick = () => { $("e").value = (+$("e").value || 0) + 1; };
 $("add").onclick = async () => {
@@ -278,26 +276,25 @@ $("file").onchange = async ev => {
     let skip = 0;
     a.forEach(r => {
       const t = parseInt(r[0]), e = parseInt(r[2]);
-      if (isNaN(t) || isNaN(e)) { if (r.join("").toString().trim()) skip++; return; }
-      imp.push({turno: t, veh: String(r[1]).trim(), estibas: e});
+      if (isNaN(t) || t < 1 || isNaN(e)) { if (r.join("").toString().trim()) skip++; return; }
+      imp.push({turno: t, ramp: rampaDe(t), veh: String(r[1]).trim(), estibas: e});
     });
     if (!imp.length) { $("prev").textContent = "No encontré filas válidas (turno en la columna 1 y estibas en la 3)."; return; }
     const sum = imp.reduce((s, x) => s + x.estibas, 0);
     $("prev").textContent = imp.length + " turnos · " + sum + " estibas" + (skip ? " · " + skip + " fila(s) omitida(s) (encabezado u otras)" : "") +
-      ". Ejemplo: turno " + imp[0].turno + " → " + imp[0].estibas + " estibas";
-    $("go").textContent = "Importar " + imp.length + " turnos a la rampa " + $("ir").value; $("go").classList.remove("hide");
+      ". Ejemplo: turno " + imp[0].turno + " → rampa " + imp[0].ramp + ", " + imp[0].estibas + " estibas";
+    $("go").textContent = "Importar " + imp.length + " turnos"; $("go").classList.remove("hide");
   } catch (e) { $("prev").textContent = "No pude leer el archivo."; }
 };
-$("ir").onchange = () => { if (imp.length) $("go").textContent = "Importar " + imp.length + " turnos a la rampa " + $("ir").value; };
 $("go").onclick = async () => {
-  const ramp = +$("ir").value; $("go").disabled = true; $("prev").textContent = "Importando…";
+  $("go").disabled = true; $("prev").textContent = "Importando…";
   try {
     for (let i = 0; i < imp.length; i += 100) {
-      const rowsC = imp.slice(i, i + 100).map(x => ({id: ramp + "_" + x.turno, ramp, turno: x.turno, estibas: x.estibas, veh: x.veh}));
+      const rowsC = imp.slice(i, i + 100).map(x => ({id: x.ramp + "_" + x.turno, ramp: x.ramp, turno: x.turno, estibas: x.estibas, veh: x.veh}));
       const r = await fetch(SCRIPT_URL, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({pin, rows: rowsC})}).then(r => r.json());
       if (!r.ok) throw 0;
     }
-    $("prev").textContent = "✅ Se importaron " + imp.length + " turnos a la rampa " + ramp;
+    $("prev").textContent = "✅ Se importaron " + imp.length + " turnos, cada uno en su rampa";
     imp = []; $("file").value = ""; $("go").classList.add("hide"); load();
   } catch (e) { $("prev").textContent = "❌ No se pudo importar. ¿Actualizaste Code.gs y creaste una nueva versión?"; }
   $("go").disabled = false;
