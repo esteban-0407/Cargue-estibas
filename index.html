@@ -85,14 +85,25 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
    <div class="row" style="margin-top:10px"><div class="f"><input id="z" placeholder="Vehículo (opcional)"></div><button class="pri" id="add">Guardar</button></div>
    <div class="mu" id="msg" style="margin-top:6px"></div>
   </div>
+  <div class="card hide" id="imp">
+   <h2>Importar desde Excel</h2>
+   <div class="mu" style="margin-bottom:8px">Columnas: 1) Turno / carro · 2) Vehículo · 3) Cantidad de estibas</div>
+   <div class="row">
+    <div class="f" style="max-width:110px"><label>Rampa</label><select id="ir"></select></div>
+    <div class="f" style="flex:3;min-width:180px"><label>Archivo (.xlsx, .xls, .csv)</label><input type="file" id="file" accept=".xlsx,.xls,.csv"></div>
+   </div>
+   <div class="mu" id="prev" style="margin-top:8px"></div>
+   <button class="pri hide" id="go" style="margin-top:8px;width:100%">Importar</button>
+  </div>
   <div class="card"><h2>Rampas <span class="mu" id="hint" style="text-transform:none;letter-spacing:0">· toca una para filtrar</span></h2><div class="grid" id="grid"></div></div>
   <div id="list"></div>
   <div class="row" style="justify-content:center"><button id="out" class="mu">Cambiar de usuario</button></div>
  </div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /* ====== CONFIGURACIÓN ====== */
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzrA6KSY3pibtdaRlmy_fAQbtoRUXSVkPnCsL1v17HeoTElChkmCQ4MqNWUfliIRXZbjg/exec"; // URL de tu Apps Script (termina en /exec). El PIN se cambia en Code.gs
+const SCRIPT_URL = ""; // URL de tu Apps Script (termina en /exec). El PIN se cambia en Code.gs
 /* =========================== */
 const $ = i => document.getElementById(i);
 const RAMPS = Array.from({length: 12}, (_, i) => i + 1);
@@ -146,6 +157,7 @@ function toast(msg) {
 /* ---------- construcción fija ---------- */
 RAMPS.forEach(n => {
   const o = document.createElement("option"); o.textContent = n; $("r").append(o);
+  const o2 = document.createElement("option"); o2.textContent = n; $("ir").append(o2);
   const b = document.createElement("button"); b.className = "tile empty"; b.id = "tl" + n;
   b.innerHTML = '<small>Rampa</small><b data-v="0">0</b><i></i>';
   b.querySelector("small").textContent = "Rampa " + n;
@@ -225,7 +237,7 @@ function paint(ch, intro) {
 function enter(r) {
   role = r; sessionStorage.setItem("rol", r); first = true; rows = [];
   $("login").classList.add("hide"); $("app").classList.remove("hide");
-  $("form").classList.toggle("hide", r !== "S");
+  $("form").classList.toggle("hide", r !== "S"); $("imp").classList.toggle("hide", r !== "S");
   $("who").textContent = r === "S" ? "Supervisor · puede anotar" : "Montacarguista · vista en vivo";
   load();
 }
@@ -252,6 +264,43 @@ $("add").onclick = async () => {
     $("t").value = ""; $("e").value = ""; $("z").value = ""; $("t").focus(); load();
   } catch (x) { $("msg").textContent = "❌ No se pudo guardar"; }
   $("add").disabled = false;
+};
+
+/* ---------- importar Excel ---------- */
+let imp = [];
+$("file").onchange = async ev => {
+  const f = ev.target.files[0]; imp = []; $("go").classList.add("hide"); $("prev").textContent = "";
+  if (!f) return;
+  if (!window.XLSX) { $("prev").textContent = "No cargó el lector de Excel. Revisa tu internet."; return; }
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: "array"});
+    const a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: ""});
+    let skip = 0;
+    a.forEach(r => {
+      const t = parseInt(r[0]), e = parseInt(r[2]);
+      if (isNaN(t) || isNaN(e)) { if (r.join("").toString().trim()) skip++; return; }
+      imp.push({turno: t, veh: String(r[1]).trim(), estibas: e});
+    });
+    if (!imp.length) { $("prev").textContent = "No encontré filas válidas (turno en la columna 1 y estibas en la 3)."; return; }
+    const sum = imp.reduce((s, x) => s + x.estibas, 0);
+    $("prev").textContent = imp.length + " turnos · " + sum + " estibas" + (skip ? " · " + skip + " fila(s) omitida(s) (encabezado u otras)" : "") +
+      ". Ejemplo: turno " + imp[0].turno + " → " + imp[0].estibas + " estibas";
+    $("go").textContent = "Importar " + imp.length + " turnos a la rampa " + $("ir").value; $("go").classList.remove("hide");
+  } catch (e) { $("prev").textContent = "No pude leer el archivo."; }
+};
+$("ir").onchange = () => { if (imp.length) $("go").textContent = "Importar " + imp.length + " turnos a la rampa " + $("ir").value; };
+$("go").onclick = async () => {
+  const ramp = +$("ir").value; $("go").disabled = true; $("prev").textContent = "Importando…";
+  try {
+    for (let i = 0; i < imp.length; i += 100) {
+      const rowsC = imp.slice(i, i + 100).map(x => ({id: ramp + "_" + x.turno, ramp, turno: x.turno, estibas: x.estibas, veh: x.veh}));
+      const r = await fetch(SCRIPT_URL, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({pin, rows: rowsC})}).then(r => r.json());
+      if (!r.ok) throw 0;
+    }
+    $("prev").textContent = "✅ Se importaron " + imp.length + " turnos a la rampa " + ramp;
+    imp = []; $("file").value = ""; $("go").classList.add("hide"); load();
+  } catch (e) { $("prev").textContent = "❌ No se pudo importar. ¿Actualizaste Code.gs y creaste una nueva versión?"; }
+  $("go").disabled = false;
 };
 
 setInterval(load, 3000);
