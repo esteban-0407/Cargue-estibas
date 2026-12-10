@@ -1,118 +1,234 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>Estibas por turno</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><title>Control de Estibas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
 <style>
-:root{--bg:#f5f5f2;--card:#fff;--tx:#1a1a1a;--mu:#6b6b66;--ac:#c8102e;--bd:#ddd}
-@media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--tx:#f2f2f2;--mu:#a0a0a0;--bd:#3a3a3a}}
-*{box-sizing:border-box}
-body{margin:0 auto;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding:12px;max-width:640px}
-h1{font-size:20px;margin:4px 0}.mu{color:var(--mu);font-size:13px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-input{width:100%}button{cursor:pointer}.pri{background:var(--ac);color:#fff;border:0;font-weight:600}
-.f{flex:1;min-width:90px}
-.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
-.t{font-size:13px;color:var(--mu);width:56px}.t b{display:block;font-size:20px;color:var(--tx)}
-.v{flex:1}.n{font-size:34px;font-weight:700;color:var(--ac);min-width:56px;text-align:right}
-.big .n{font-size:48px}.big .t b{font-size:26px}
-.x{border:0;background:none;color:var(--mu);padding:4px 8px}
-.tot{font-weight:700;justify-content:space-between}
-.hide{display:none}
+:root{--bg:#f3f4f6;--card:#fff;--tx:#111827;--mu:#6b7280;--ac:#c8102e;--ac2:#ff4d5e;--bd:#e5e7eb;--ok:#16a34a;--sh:0 1px 3px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#181c23;--tx:#f3f4f6;--mu:#9ca3af;--bd:#2a303a;--sh:0 1px 3px rgba(0,0,0,.5)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:linear-gradient(135deg,var(--ac),#8f0a20);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 54px}
+.top{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:20px}
+.ttl{flex:1}.ttl b{display:block;font-size:18px}.ttl span{font-size:12px;opacity:.85}
+.pill{font-size:12px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.2);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#9ca3af}.dot.on{background:#4ade80;animation:pulse 1.8s infinite}.dot.off{background:#f87171}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 8px rgba(74,222,128,0)}}
+main{max-width:760px;margin:-38px auto 0;padding:0 12px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:12px 0;box-shadow:var(--sh)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--card);border-radius:16px;padding:12px;box-shadow:var(--sh);border:1px solid var(--bd);text-align:center}
+.kpi b{display:block;font-size:28px;color:var(--ac);font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mu)}
+.mu{color:var(--mu);font-size:13px}h2{font-size:14px;margin:0 0 10px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+button,input,select{font:inherit;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:11px}
+button{cursor:pointer;transition:transform .12s,opacity .12s}button:active{transform:scale(.96)}
+input,select{width:100%}.pri{background:var(--ac);color:#fff;border:0;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.f{flex:1;min-width:84px}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:4px}
+.step{display:flex;gap:4px}.step button{padding:0 14px;font-size:20px}.step input{text-align:center}
+.login{text-align:center;padding:26px 16px}.login h1{margin:6px 0;font-size:22px}
+.login .big{display:block;width:100%;margin-top:10px;padding:16px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:360px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{position:relative;overflow:hidden;text-align:left;padding:10px;background:var(--bg);border:2px solid transparent}
+.tile small{color:var(--mu);font-size:11px}.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.tile i{position:absolute;left:0;bottom:0;height:4px;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.tile.sel{border-color:var(--ac)}.tile.empty b{color:var(--mu)}
+.tile.pop{animation:pop .6s}@keyframes pop{30%{transform:scale(1.08);background:rgba(200,16,46,.18)}}
+.gh{display:flex;justify-content:space-between;font-weight:700;margin:4px 0 2px}.gh span:last-child{color:var(--ac)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 8px;border-top:1px solid var(--bd);border-radius:10px}
+.tb{min-width:54px;text-align:center;background:var(--bg);border-radius:10px;padding:4px 6px}.tb small{display:block;font-size:10px;color:var(--mu)}.tb b{font-size:20px}
+.v{flex:1;color:var(--mu);overflow:hidden;text-overflow:ellipsis}
+.n{font-size:34px;font-weight:800;color:var(--ac);font-variant-numeric:tabular-nums;min-width:60px;text-align:right}
+.n small{font-size:11px;font-weight:500;color:var(--mu);display:block}
+.mont .n{font-size:46px}.mont .tb b{font-size:26px}
+.in{animation:in .5s both}.new{animation:in .5s both,flash 2.4s}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes flash{0%,40%{background:rgba(22,163,74,.22)}100%{background:transparent}}
+.x{border:0;background:none;color:var(--mu);padding:8px}.x.sure{background:var(--ac);color:#fff}
+.empty-st{text-align:center;padding:30px;color:var(--mu)}.empty-st div{font-size:40px}
+#toasts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;z-index:9;pointer-events:none}
+.toast{background:#111827;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:t .4s both;font-size:14px}
+.toast.out{animation:to .3s both}@keyframes t{from{opacity:0;transform:translateY(-16px)}}@keyframes to{to{opacity:0;transform:translateY(-16px)}}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<h1>📦 Estibas por turno</h1>
-<div class="mu" id="who"></div>
-
-<div class="card" id="login">
- <div class="row">
-  <button class="pri f" id="bM">Soy montacarguista</button>
-  <button class="f" id="bS">Soy supervisor</button>
+<div id="toasts"></div>
+<header><div class="top">
+ <div class="logo">📦</div>
+ <div class="ttl"><b>Control de Estibas</b><span id="who">Cargue por rampas</span></div>
+ <div class="pill"><i class="dot" id="dot"></i><span id="upd">…</span></div>
+ <button class="pill" id="snd" style="border:0;color:#fff;cursor:pointer;font-size:15px" title="Sonido de aviso">🔔</button>
+</div></header>
+<main>
+ <div class="card login" id="login">
+  <div style="font-size:42px">🚛</div><h1>¿Quién eres?</h1><div class="mu">Elige tu perfil para continuar</div>
+  <button class="big pri" id="bM">🏗️ Montacarguista</button>
+  <button class="big" id="bS">📋 Supervisor</button>
+  <div class="row hide" id="pinRow" style="margin-top:10px"><input id="pin" type="password" inputmode="numeric" placeholder="PIN de supervisor" class="f"><button class="pri" id="ok">Entrar</button></div>
+  <div class="mu" id="lmsg" style="margin-top:8px"></div>
  </div>
- <div class="row hide" id="pinRow" style="margin-top:8px">
-  <input id="pin" type="password" inputmode="numeric" placeholder="PIN de supervisor" class="f">
-  <button class="pri" id="ok">Entrar</button>
- </div>
- <div class="mu" id="lmsg"></div>
-</div>
 
-<div id="app" class="hide">
- <div class="row"><button id="out">Cambiar usuario</button></div>
- <div class="card hide" id="form">
-  <div class="row">
-   <div class="f"><label class="mu">Rampa</label><select id="r" style="width:100%"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-   <div class="f"><label class="mu">Turno</label><input id="t" type="number" inputmode="numeric"></div>
-   <div class="f"><label class="mu">Estibas</label><input id="e" type="number" inputmode="numeric"></div>
+ <div id="app" class="hide">
+  <div class="kpis">
+   <div class="kpi"><b id="k1">0</b><span>Estibas totales</span></div>
+   <div class="kpi"><b id="k2">0</b><span>Turnos</span></div>
+   <div class="kpi"><b id="k3">0</b><span>Rampas activas</span></div>
   </div>
-  <div class="row" style="margin-top:8px"><input id="z" class="f" placeholder="Vehículo (opcional)"><button class="pri" id="add">Guardar</button></div>
-  <div class="mu" id="msg"></div>
+  <div class="card hide" id="form">
+   <h2>Anotar turno</h2>
+   <div class="row">
+    <div class="f"><label>Rampa</label><select id="r"></select></div>
+    <div class="f"><label>Turno</label><input id="t" type="number" inputmode="numeric" placeholder="17"></div>
+    <div class="f" style="min-width:150px"><label>Estibas</label><div class="step"><button id="m">−</button><input id="e" type="number" inputmode="numeric" placeholder="0"><button id="p">+</button></div></div>
+   </div>
+   <div class="row" style="margin-top:10px"><div class="f"><input id="z" placeholder="Vehículo (opcional)"></div><button class="pri" id="add">Guardar</button></div>
+   <div class="mu" id="msg" style="margin-top:6px"></div>
+  </div>
+  <div class="card"><h2>Rampas <span class="mu" id="hint" style="text-transform:none;letter-spacing:0">· toca una para filtrar</span></h2><div class="grid" id="grid"></div></div>
+  <div id="list"></div>
+  <div class="row" style="justify-content:center"><button id="out" class="mu">Cambiar de usuario</button></div>
  </div>
- <div class="card row"><span class="mu">Rampa:</span>
-  <select id="fr"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
- <div id="list"></div>
-</div>
-
+</main>
 <script>
 /* ====== CONFIGURACIÓN ====== */
-// Pega aquí la URL de tu aplicación web de Google Apps Script
-// (termina en /exec). El PIN se cambia en Code.gs.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzrA6KSY3pibtdaRlmy_fAQbtoRUXSVkPnCsL1v17HeoTElChkmCQ4MqNWUfliIRXZbjg/exec";
+const SCRIPT_URL = ""; // URL de tu Apps Script (termina en /exec). El PIN se cambia en Code.gs
 /* =========================== */
-
 const $ = i => document.getElementById(i);
-let rows = [], role = sessionStorage.getItem("rol") || "", pin = sessionStorage.getItem("pin") || "";
+const RAMPS = Array.from({length: 12}, (_, i) => i + 1);
+let rows = [], old = null, role = sessionStorage.getItem("rol") || "", pin = sessionStorage.getItem("pin") || "";
+let filt = "", lastOk = 0, busy = false, first = true;
 
 async function api(p) {
   const r = await fetch(SCRIPT_URL + "?" + new URLSearchParams({...p, pin}));
   return r.json();
 }
-const store = {
-  all: () => api({action: "list"}),
-  set: (id, v) => api({action: "set", id, ramp: v.ramp, turno: v.turno, estibas: v.estibas, veh: v.veh}),
-  del: id => api({action: "del", id})
+
+/* ---------- sonido de aviso ---------- */
+let actx = null, mute = localStorage.getItem("mute") === "1";
+function unlock() {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) {}
+}
+function beep() {
+  if (mute || !actx) return;
+  const t = actx.currentTime;
+  [[880, 0], [1175, .2], [1480, .4]].forEach(([f, d]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.4, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .4);
+    o.connect(g); g.connect(actx.destination); o.start(t + d); o.stop(t + d + .45);
+  });
+}
+document.addEventListener("pointerdown", unlock);
+$("snd").textContent = mute ? "🔕" : "🔔";
+$("snd").onclick = () => {
+  mute = !mute; localStorage.setItem("mute", mute ? "1" : "0");
+  $("snd").textContent = mute ? "🔕" : "🔔"; unlock(); if (!mute) beep();
 };
 
-async function load() {
-  try {
-    const o = await store.all();
-    rows = Object.keys(o).map(k => ({id: k, ...o[k]}));
-    render();
-  } catch (e) { $("who").textContent = "Sin conexión, reintentando…"; }
+/* ---------- animaciones ---------- */
+function count(el, to) {
+  const from = +el.dataset.v || 0; el.dataset.v = to;
+  if (from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), d = 700;
+  (function f(t) {
+    const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(f);
+  })(t0);
+}
+function toast(msg) {
+  const d = document.createElement("div"); d.className = "toast"; d.textContent = msg;
+  $("toasts").append(d); if (navigator.vibrate) navigator.vibrate(150);
+  setTimeout(() => { d.classList.add("out"); setTimeout(() => d.remove(), 300); }, 3500);
 }
 
-function render() {
-  const sup = role === "S", fr = $("fr").value, g = {};
-  rows.filter(x => !fr || x.ramp == fr).forEach(x => (g[x.ramp] = g[x.ramp] || []).push(x));
+/* ---------- construcción fija ---------- */
+RAMPS.forEach(n => {
+  const o = document.createElement("option"); o.textContent = n; $("r").append(o);
+  const b = document.createElement("button"); b.className = "tile empty"; b.id = "tl" + n;
+  b.innerHTML = '<small>Rampa</small><b data-v="0">0</b><i></i>';
+  b.querySelector("small").textContent = "Rampa " + n;
+  b.onclick = () => { filt = filt == n ? "" : String(n); paint(new Set(), false); };
+  $("grid").append(b);
+});
+
+/* ---------- carga ---------- */
+async function load() {
+  if (busy || !role) return; busy = true;
+  try {
+    const o = await api({action: "list"});
+    if (o.ok === false) throw 0;
+    const nr = Object.keys(o).map(k => ({id: k, ...o[k]}));
+    const prev = new Map(rows.map(x => [x.id, x.estibas])), ch = new Set(), news = [];
+    nr.forEach(x => { if (!prev.has(x.id) || prev.get(x.id) !== x.estibas) { ch.add(x.id); news.push(x); } });
+    old = prev; rows = nr; lastOk = Date.now();
+    $("dot").className = "dot on";
+    if (!first && role === "M" && news.length) beep();
+    if (!first && role === "M") news.slice(0, 3).forEach(x => toast("🆕 Rampa " + x.ramp + " · Turno " + x.turno + " · " + x.estibas + " estibas"));
+    paint(ch, first); first = false;
+  } catch (e) { $("dot").className = "dot off"; $("upd").textContent = SCRIPT_URL ? "sin conexión" : "falta SCRIPT_URL"; }
+  busy = false;
+}
+
+function paint(ch, intro) {
+  const tot = {}, cnt = {};
+  rows.forEach(x => { tot[x.ramp] = (tot[x.ramp] || 0) + x.estibas; cnt[x.ramp] = (cnt[x.ramp] || 0) + 1; });
+  const max = Math.max(1, ...Object.values(tot));
+  RAMPS.forEach(n => {
+    const b = $("tl" + n), v = tot[n] || 0, el = b.querySelector("b");
+    const changed = (+el.dataset.v || 0) !== v;
+    count(el, v); b.querySelector("i").style.width = (v / max * 100) + "%";
+    b.classList.toggle("empty", !v); b.classList.toggle("sel", filt == n);
+    if (changed && !intro) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+  });
+  count($("k1"), rows.reduce((s, x) => s + x.estibas, 0)); count($("k2"), rows.length); count($("k3"), Object.keys(tot).length);
+  $("hint").textContent = filt ? "· mostrando rampa " + filt : "· toca una para filtrar";
+
   const L = $("list"); L.textContent = "";
+  const g = {}; rows.filter(x => !filt || x.ramp == filt).forEach(x => (g[x.ramp] = g[x.ramp] || []).push(x));
   const ks = Object.keys(g).sort((a, b) => a - b);
-  if (!ks.length) { L.innerHTML = '<div class="card mu">Aún no hay turnos anotados.</div>'; return; }
+  if (!ks.length) { L.innerHTML = '<div class="card empty-st"><div>📭</div>Aún no hay turnos anotados</div>'; return; }
+  let i = 0;
   ks.forEach(k => {
-    const a = g[k].sort((x, y) => x.turno - y.turno), tot = a.reduce((s, x) => s + x.estibas, 0);
-    const c = document.createElement("div"); c.className = "card" + (sup ? "" : " big");
-    const h = document.createElement("div"); h.className = "row tot";
-    h.append("Rampa " + k, "Total: " + tot + " estibas"); c.append(h);
+    const a = g[k].sort((x, y) => x.turno - y.turno);
+    const c = document.createElement("div"); c.className = "card" + (role === "M" ? " mont" : "");
+    const h = document.createElement("div"); h.className = "gh";
+    const s1 = document.createElement("span"), s2 = document.createElement("span");
+    s1.textContent = "Rampa " + k; s2.textContent = tot[k] + " estibas · " + a.length + " carros"; h.append(s1, s2); c.append(h);
     a.forEach(x => {
-      const d = document.createElement("div"); d.className = "item";
-      const t = document.createElement("div"); t.className = "t"; t.append("Turno");
-      const b = document.createElement("b"); b.textContent = x.turno; t.append(b);
+      const d = document.createElement("div"); d.className = "item " + (intro ? "in" : ch.has(x.id) ? "new" : "");
+      if (intro) d.style.animationDelay = Math.min(i++ * 40, 600) + "ms";
+      const t = document.createElement("div"); t.className = "tb";
+      const sm = document.createElement("small"); sm.textContent = "TURNO"; const b = document.createElement("b"); b.textContent = x.turno; t.append(sm, b);
       const v = document.createElement("div"); v.className = "v"; v.textContent = x.veh || "";
-      const n = document.createElement("div"); n.className = "n"; n.textContent = x.estibas;
+      const n = document.createElement("div"); n.className = "n"; const nn = document.createElement("span");
+      const sl = document.createElement("small"); sl.textContent = "estibas"; n.append(nn, sl);
+      nn.dataset.v = (ch.has(x.id) || intro) ? (old && old.get(x.id)) || 0 : x.estibas; count(nn, x.estibas);
       d.append(t, v, n);
-      if (sup) { const q = document.createElement("button"); q.className = "x"; q.textContent = "✕";
-        q.onclick = async () => { await store.del(x.id); load(); }; d.append(q); }
+      if (role === "S") {
+        const q = document.createElement("button"); q.className = "x"; q.textContent = "✕";
+        q.onclick = async () => {
+          if (!q.classList.contains("sure")) { q.classList.add("sure"); q.textContent = "¿Borrar?"; setTimeout(() => { q.classList.remove("sure"); q.textContent = "✕"; }, 3000); return; }
+          d.style.transition = "all .3s"; d.style.opacity = 0; d.style.transform = "translateX(40px)";
+          await api({action: "del", id: x.id}); load();
+        };
+        d.append(q);
+      }
       c.append(d);
     });
     L.append(c);
   });
 }
 
+/* ---------- sesión ---------- */
 function enter(r) {
-  role = r; sessionStorage.setItem("rol", r);
+  role = r; sessionStorage.setItem("rol", r); first = true; rows = [];
   $("login").classList.add("hide"); $("app").classList.remove("hide");
   $("form").classList.toggle("hide", r !== "S");
-  $("who").textContent = r === "S" ? "Supervisor (puede anotar)" : "Montacarguista (solo ver)";
+  $("who").textContent = r === "S" ? "Supervisor · puede anotar" : "Montacarguista · vista en vivo";
   load();
 }
-
 $("bM").onclick = () => enter("M");
 $("bS").onclick = () => $("pinRow").classList.remove("hide");
 $("ok").onclick = async () => {
@@ -122,20 +238,23 @@ $("ok").onclick = async () => {
     if (r.ok) { sessionStorage.setItem("pin", pin); enter("S"); } else $("lmsg").textContent = "PIN incorrecto";
   } catch (e) { $("lmsg").textContent = "No se pudo conectar. Revisa SCRIPT_URL"; }
 };
-$("out").onclick = () => { sessionStorage.removeItem("rol"); sessionStorage.removeItem("pin"); location.reload(); };
-$("fr").onchange = render;
+$("out").onclick = () => { sessionStorage.clear(); location.reload(); };
+$("m").onclick = () => { $("e").value = Math.max(0, (+$("e").value || 0) - 1); };
+$("p").onclick = () => { $("e").value = (+$("e").value || 0) + 1; };
 $("add").onclick = async () => {
   const r = $("r").value, t = parseInt($("t").value), e = parseInt($("e").value);
   if (!t || isNaN(e)) { $("msg").textContent = "Escribe turno y estibas"; return; }
+  $("add").disabled = true;
   try {
-    const res = await store.set(r + "_" + t, {ramp: +r, turno: t, estibas: e, veh: $("z").value.trim()});
-    if (!res.ok) throw new Error("pin");
-    $("msg").textContent = "Guardado: turno " + t + " → " + e + " estibas";
+    const res = await api({action: "set", id: r + "_" + t, ramp: r, turno: t, estibas: e, veh: $("z").value.trim()});
+    if (!res.ok) throw 0;
+    $("msg").textContent = "✅ Guardado: turno " + t + " → " + e + " estibas";
     $("t").value = ""; $("e").value = ""; $("z").value = ""; $("t").focus(); load();
-  } catch (x) { $("msg").textContent = "No se pudo guardar"; }
+  } catch (x) { $("msg").textContent = "❌ No se pudo guardar"; }
+  $("add").disabled = false;
 };
 
-window.addEventListener("storage", () => { if (role) load(); });
+setInterval(load, 3000);
+setInterval(() => { if (lastOk) { const s = Math.round((Date.now() - lastOk) / 1000); $("upd").textContent = s < 5 ? "en vivo" : "hace " + s + " s"; } }, 1000);
 if (role) enter(role);
-setInterval(() => { if (role) load(); }, 3000); // se actualiza solo cada 3 segundos
 </script></body></html>
