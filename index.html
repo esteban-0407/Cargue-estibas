@@ -39,7 +39,7 @@ input{width:100%}button{cursor:pointer}.pri{background:var(--ac);color:#fff;bord
  <div class="row"><button id="out">Cambiar usuario</button></div>
  <div class="card hide" id="form">
   <div class="row">
-   <div class="f"><label class="mu">Rampa</label><select id="r" style="width:100%"><option>1</option><option>2</option><option>3</option><option>12</option></select></div>
+   <div class="f"><label class="mu">Rampa</label><select id="r" style="width:100%"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
    <div class="f"><label class="mu">Turno</label><input id="t" type="number" inputmode="numeric"></div>
    <div class="f"><label class="mu">Estibas</label><input id="e" type="number" inputmode="numeric"></div>
   </div>
@@ -47,35 +47,28 @@ input{width:100%}button{cursor:pointer}.pri{background:var(--ac);color:#fff;bord
   <div class="mu" id="msg"></div>
  </div>
  <div class="card row"><span class="mu">Rampa:</span>
-  <select id="fr"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>12</option></select></div>
+  <select id="fr"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
  <div id="list"></div>
 </div>
 
 <script>
 /* ====== CONFIGURACIÓN ====== */
-// URL de tu Firebase Realtime Database, sin "/" al final. Ejemplo:
-// "https://mi-proyecto-default-rtdb.firebaseio.com"
-// Si la dejas vacía, los datos se guardan solo en este dispositivo.
-const DB_URL = "https://cargue-estibas-5203b-default-rtdb.firebaseio.com";
-const PIN_SUPERVISOR = "1234"; // cámbialo
+// Pega aquí la URL de tu aplicación web de Google Apps Script
+// (termina en /exec). El PIN se cambia en Code.gs.
+const SCRIPT_URL = "";
 /* =========================== */
 
 const $ = i => document.getElementById(i);
-let rows = [], role = sessionStorage.getItem("rol") || "";
+let rows = [], role = sessionStorage.getItem("rol") || "", pin = sessionStorage.getItem("pin") || "";
 
+async function api(p) {
+  const r = await fetch(SCRIPT_URL + "?" + new URLSearchParams({...p, pin}));
+  return r.json();
+}
 const store = {
-  async all() {
-    if (DB_URL) { const r = await fetch(DB_URL + "/cars.json"); return (await r.json()) || {}; }
-    return JSON.parse(localStorage.getItem("cars") || "{}");
-  },
-  async set(id, v) {
-    if (DB_URL) { await fetch(DB_URL + "/cars/" + id + ".json", {method: "PUT", body: JSON.stringify(v)}); return; }
-    const a = JSON.parse(localStorage.getItem("cars") || "{}"); a[id] = v; localStorage.setItem("cars", JSON.stringify(a));
-  },
-  async del(id) {
-    if (DB_URL) { await fetch(DB_URL + "/cars/" + id + ".json", {method: "DELETE"}); return; }
-    const a = JSON.parse(localStorage.getItem("cars") || "{}"); delete a[id]; localStorage.setItem("cars", JSON.stringify(a));
-  }
+  all: () => api({action: "list"}),
+  set: (id, v) => api({action: "set", id, ramp: v.ramp, turno: v.turno, estibas: v.estibas, veh: v.veh}),
+  del: id => api({action: "del", id})
 };
 
 async function load() {
@@ -122,28 +115,27 @@ function enter(r) {
 
 $("bM").onclick = () => enter("M");
 $("bS").onclick = () => $("pinRow").classList.remove("hide");
-$("ok").onclick = () => $("pin").value === PIN_SUPERVISOR ? enter("S") : ($("lmsg").textContent = "PIN incorrecto");
-$("out").onclick = () => { sessionStorage.removeItem("rol"); location.reload(); };
+$("ok").onclick = async () => {
+  pin = $("pin").value; $("lmsg").textContent = "Verificando…";
+  try {
+    const r = await api({action: "check"});
+    if (r.ok) { sessionStorage.setItem("pin", pin); enter("S"); } else $("lmsg").textContent = "PIN incorrecto";
+  } catch (e) { $("lmsg").textContent = "No se pudo conectar. Revisa SCRIPT_URL"; }
+};
+$("out").onclick = () => { sessionStorage.removeItem("rol"); sessionStorage.removeItem("pin"); location.reload(); };
 $("fr").onchange = render;
 $("add").onclick = async () => {
   const r = $("r").value, t = parseInt($("t").value), e = parseInt($("e").value);
   if (!t || isNaN(e)) { $("msg").textContent = "Escribe turno y estibas"; return; }
   try {
-    await store.set(r + "_" + t, {ramp: +r, turno: t, estibas: e, veh: $("z").value.trim(), ts: Date.now()});
+    const res = await store.set(r + "_" + t, {ramp: +r, turno: t, estibas: e, veh: $("z").value.trim()});
+    if (!res.ok) throw new Error("pin");
     $("msg").textContent = "Guardado: turno " + t + " → " + e + " estibas";
     $("t").value = ""; $("e").value = ""; $("z").value = ""; $("t").focus(); load();
   } catch (x) { $("msg").textContent = "No se pudo guardar"; }
 };
 
-// Actualización en vivo: Firebase avisa al instante cada cambio
-function live() {
-  if (!DB_URL || !window.EventSource) return;
-  const es = new EventSource(DB_URL + "/cars.json");
-  es.addEventListener("put", () => { if (role) load(); });
-  es.addEventListener("patch", () => { if (role) load(); });
-}
-live();
-window.addEventListener("storage", () => { if (role) load(); }); // sin Firebase: entre pestañas
+window.addEventListener("storage", () => { if (role) load(); });
 if (role) enter(role);
-setInterval(() => { if (role) load(); }, 15000); // respaldo si se corta la conexión
+setInterval(() => { if (role) load(); }, 3000); // se actualiza solo cada 3 segundos
 </script></body></html>
